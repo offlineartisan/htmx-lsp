@@ -1,0 +1,46 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.htmx_base.specs use prefix_eq, suffix_eq, word_end, word_end_from, word_start
+from Rattle.htmx_opt.crate.given use compute_edit_span_opt-given, word_bounds_opt-given
+from RattleGenerated.Prelude use length, true, ℕ, ◌-◌, ◌≡◌, ◌≤◌
+
+abbrev pub compute_edit_span_opt {𝓁} : compute_edit_span_opt-given {𝓁, _}
+compute_edit_span_opt = record {
+  loop-start = λ now.
+    (now.old_len ≡ length now.old.now)
+    × (now.new_len ≡ length now.new.now)
+    × (now.start ≤ now.old_len)
+    × (now.start ≤ now.new_len)
+    × (prefix_eq now.old.now now.new.now now.start ≡ true);
+  loop-start-measure = λ now. now.old_len - now.start;
+
+  loop-old_end = λ now.
+    (now.old_len ≡ length now.old.now)
+    × (now.new_len ≡ length now.new.now)
+    × (now.start ≤ now.old_end)
+    × (now.old_end ≤ now.old_len)
+    × (now.start ≤ now.new_end)
+    × (now.new_end ≤ now.new_len)
+    × (now.old_len - now.old_end ≡ now.new_len - now.new_end)
+    × (prefix_eq now.old.now now.new.now now.start ≡ true)
+    × (suffix_eq now.old.now now.new.now now.old_end now.new_end (now.old_len - now.old_end) ≡ true);
+  loop-old_end-measure = λ now. now.old_end - now.start;
+}
+
+abbrev pub word_bounds_opt {𝓁} : word_bounds_opt-given {𝓁, _}
+word_bounds_opt = record {
+  loop-start = λ now.
+    (now.n ≡ length now.line.now)
+    × (now.start ≤ now.col)
+    × (word_start now.line.now now.start ≡ word_start now.line.now now.col);
+  loop-start-measure = λ now. now.start;
+
+  loop-j = λ now.
+    (now.col ≤ now.j)
+    × (now.j ≤ now.n)
+    × (now.n ≡ length now.line.now)
+    × (now.start ≡ word_start now.line.now now.col)
+    × (word_end_from now.line.now now.col now.j (now.n - now.j) ≡ word_end now.line.now now.col);
+  loop-j-measure = λ now. now.n - now.j;
+}

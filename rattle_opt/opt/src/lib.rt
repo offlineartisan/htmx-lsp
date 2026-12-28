@@ -1,0 +1,98 @@
+#![targets("x86_64-linux")]
+#![total]
+
+//! Verified optimization kernels for `ThePrimeagen/htmx-lsp`:
+//! 1. `compute_edit_span_opt`: minimal non-overlapping single-diff byte span
+//!    for incremental Tree-sitter `InputEdit` (`ts_tree_edit`).
+//! 2. `word_bounds_opt`: backward-from-cursor word-start scan proved identical
+//!    to `htmx_base::word_bounds_base`.
+
+ghost { from Rattle.htmx_base.specs use prefix_eq, suffix_eq, word_end, word_start };
+
+/// Compute `(start_byte, old_end_byte, new_end_byte)` for a single incremental edit
+/// transforming `old` into `new`.
+#[total]
+pub fn compute_edit_span_opt(old: &[u8], new: &[u8]) -> (usize, usize, usize)
+    ensures {
+        (result.0 ≤ result.1)
+        × (result.1 ≤ length old.now)
+        × (result.0 ≤ result.2)
+        × (result.2 ≤ length new.now)
+        × (length old.now - result.1 ≡ length new.now - result.2)
+        × (prefix_eq old.now new.now result.0 ≡ true)
+        × (suffix_eq old.now new.now result.1 result.2 (length old.now - result.1) ≡ true)
+    }
+{
+    let old_len = old.len();
+    let new_len = new.len();
+
+    let mut start: usize = 0;
+    while start < old_len && start < new_len {
+        if old[start] != new[start] {
+            break;
+        }
+        start += 1;
+    }
+
+    let mut old_end = old_len;
+    let mut new_end = new_len;
+    while old_end > start && new_end > start {
+        if old[old_end - 1] != new[new_end - 1] {
+            break;
+        }
+        old_end -= 1;
+        new_end -= 1;
+    }
+
+    (start, old_end, new_end)
+}
+
+/// Optimized word-bounds lookup: walks backward from `col` instead of scanning from 0,
+/// proved identical to `htmx_base::word_bounds_base`.
+#[total]
+pub fn word_bounds_opt(line: &[u8], col: usize) -> (usize, usize)
+    requires { col ≤ length line.now }
+    ensures {
+        (result.0 ≡ word_start line.now col)
+        × (result.1 ≡ word_end line.now col)
+        × (result.0 ≤ col)
+        × (col ≤ result.1)
+        × (result.1 ≤ length line.now)
+    }
+{
+    let n = line.len();
+    let mut start = col;
+    while start > 0 {
+        if !htmx_base::is_ident_byte(line[start - 1]) {
+            break;
+        }
+        start -= 1;
+    }
+
+    let mut j = col;
+    while j < n {
+        if !htmx_base::is_ident_byte(line[j]) {
+            return (start, j);
+        }
+        j += 1;
+    }
+
+    (start, col)
+}
+
+#[test]
+fn test_htmx_opt()
+    panics_only_if { ⊤ }
+{
+    let a: [u8; 4] = [97, 97, 97, 97];
+    let b: [u8; 2] = [97, 97];
+    let (s, oe, ne) = compute_edit_span_opt(&a, &b);
+    assert_eq!(s, 2);
+    assert_eq!(oe, 4);
+    assert_eq!(ne, 2);
+
+    let line: [u8; 16] = [60, 100, 105, 118, 32, 104, 120, 45, 115, 119, 97, 112, 61, 34, 34, 62];
+    let (ws, we) = word_bounds_opt(&line, 8);
+    assert_eq!(ws, 5);
+    assert_eq!(we, 12);
+}

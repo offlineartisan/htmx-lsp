@@ -1,0 +1,47 @@
+#![targets("x86_64-linux")]
+#![total]
+
+//! C ABI bridge for verified `htmx_base` and `htmx_opt` Rattle kernels.
+
+#[unsafe(no_mangle)]
+pub extern "C" fn htmx_rattle_compute_edit_span_opt(
+    old: &[u8],
+    new: &[u8],
+    out: &mut [u64],
+)
+    requires { 3 ≤ length out.old }
+    ensures { length out.new ≡ length out.old }
+{
+    let (start, old_end, new_end) = htmx_opt::compute_edit_span_opt(old, new);
+    out[0] = start as u64;
+    out[1] = old_end as u64;
+    out[2] = new_end as u64;
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn htmx_rattle_word_bounds_base(
+    line: &[u8],
+    col: usize,
+    out: &mut [u64],
+)
+    requires { (col ≤ length line.now) × (2 ≤ length out.old) }
+    ensures { length out.new ≡ length out.old }
+{
+    let (s, e) = htmx_base::word_bounds_base(line, col);
+    out[0] = s as u64;
+    out[1] = e as u64;
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn htmx_rattle_word_bounds_opt(
+    line: &[u8],
+    col: usize,
+    out: &mut [u64],
+)
+    requires { (col ≤ length line.now) × (2 ≤ length out.old) }
+    ensures { length out.new ≡ length out.old }
+{
+    let (s, e) = htmx_opt::word_bounds_opt(line, col);
+    out[0] = s as u64;
+    out[1] = e as u64;
+}

@@ -1,0 +1,16 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "htmx_opt",
+    deps = [
+        "//base:htmx_base",
+        "@rattle//library/std",
+    ],
+    visibility = ["//:__subpackages__"],
+)
+
+rattle_test(
+    name = "htmx_opt_test",
+    size = "small",
+    crate = ":htmx_opt",
+)

@@ -1,0 +1,14 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements
+from Rattle.htmx_base.specs use word_end_from_bounds, word_end_from_hit, word_end_from_step, word_start_le
+
+pub ruleset default_tactic = (
+    with_elements,
+    auto,
+    word_start_le,
+    word_end_from_bounds,
+    word_end_from_step,
+    word_end_from_hit
+)

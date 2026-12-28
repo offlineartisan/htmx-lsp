@@ -1,0 +1,72 @@
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, cond, eqb, false, leb, length, not, true, ℕ, ◌&&◌, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌||◌, ◌≤◌
+from native.List use get_or
+from std.Path use refl
+
+abbrev pub is_ident : ℕ → Bool
+is_ident b =
+    (leb 48 b && leb b 57)
+    || (leb 65 b && leb b 90)
+    || (leb 97 b && leb b 122)
+    || eqb b 95
+    || eqb b 45
+
+abbrev pub word_start : List ℕ → ℕ → ℕ
+word_start _ zero = zero
+word_start buf (suc k) =
+    cond (is_ident (get_or buf k 0)) (word_start buf k) (suc k)
+
+abbrev pub word_end_from : List ℕ → ℕ → ℕ → ℕ → ℕ
+word_end_from _ col _ zero = col
+word_end_from buf col pos (suc rem) =
+    cond (is_ident (get_or buf pos 0)) (word_end_from buf col (suc pos) rem) pos
+
+abbrev pub word_end : List ℕ → ℕ → ℕ
+word_end buf col = word_end_from buf col col (length buf - col)
+
+abbrev pub prefix_eq : List ℕ → List ℕ → ℕ → Bool
+prefix_eq _ _ zero = true
+prefix_eq a b (suc k) =
+    prefix_eq a b k && eqb (get_or a k 0) (get_or b k 0)
+
+abbrev pub suffix_eq : List ℕ → List ℕ → ℕ → ℕ → ℕ → Bool
+suffix_eq _ _ _ _ zero = true
+suffix_eq a b oa ob (suc k) =
+    eqb (get_or a oa 0) (get_or b ob 0) && suffix_eq a b (suc oa) (suc ob) k
+
+pub word_start_le : (buf : List ℕ) (k : ℕ) → word_start buf k ≤ k
+word_start_le _ zero = omega
+word_start_le buf (suc k) =
+    go (is_ident (get_or buf k 0)) (word_start_le buf k)
+  where
+    go : (b : Bool) → word_start buf k ≤ k → cond b (word_start buf k) (suc k) ≤ suc k
+    go true ih = omega
+    go false _ = omega
+
+pub word_end_from_bounds : (buf : List ℕ) (col pos rem : ℕ) → col ≤ pos → pos + rem ≤ length buf → (col ≤ word_end_from buf col pos rem) × (word_end_from buf col pos rem ≤ length buf)
+word_end_from_bounds _ _ _ zero hle hlen = (omega, omega)
+word_end_from_bounds buf col pos (suc rem) hle hlen =
+    go (is_ident (get_or buf pos 0)) (word_end_from_bounds buf col (suc pos) rem omega omega)
+  where
+    go : (b : Bool) → (col ≤ word_end_from buf col (suc pos) rem) × (word_end_from buf col (suc pos) rem ≤ length buf) → (col ≤ cond b (word_end_from buf col (suc pos) rem) pos) × (cond b (word_end_from buf col (suc pos) rem) pos ≤ length buf)
+    go true ih = ih
+    go false _ = (hle, omega)
+
+pub word_end_from_step : (buf : List ℕ) (col j n : ℕ) → j < n → is_ident (get_or buf j 0) ≡ true → word_end_from buf col (suc j) (n - suc j) ≡ word_end_from buf col j (n - j)
+word_end_from_step buf col j n hlt hid =
+    go (n - j) refl
+  where
+    go : (d : ℕ) → n - j ≡ d → word_end_from buf col (suc j) (n - suc j) ≡ word_end_from buf col j d
+    go zero heq = absurd omega
+    go (suc rem) heq =
+        let hrem : n - suc j ≡ rem = omega in
+        rw hrem (rw hid refl)
+
+pub word_end_from_hit : (buf : List ℕ) (col j n : ℕ) → j < n → is_ident (get_or buf j 0) ≡ false → j ≡ word_end_from buf col j (n - j)
+word_end_from_hit buf col j n hlt hid =
+    go (n - j) refl
+  where
+    go : (d : ℕ) → n - j ≡ d → j ≡ word_end_from buf col j d
+    go zero heq = absurd omega
+    go (suc rem) heq = rw hid refl

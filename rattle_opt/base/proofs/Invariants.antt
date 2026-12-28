@@ -1,0 +1,23 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.htmx_base.crate.given use word_bounds_base-given
+from Rattle.htmx_base.specs use word_end, word_end_from, word_start
+from RattleGenerated.Prelude use length, ℕ, ◌+◌, ◌-◌, ◌≡◌, ◌≤◌
+
+abbrev pub word_bounds_base {𝓁} : word_bounds_base-given {𝓁, _}
+word_bounds_base = record {
+  loop-i = λ now.
+    (now.i ≤ now.col)
+    × (now.n ≡ length now.line.now)
+    × (now.start ≡ word_start now.line.now now.i);
+  loop-i-measure = λ now. now.col - now.i;
+
+  loop-j = λ now.
+    (now.col ≤ now.j)
+    × (now.j ≤ now.n)
+    × (now.n ≡ length now.line.now)
+    × (now.start ≡ word_start now.line.now now.col)
+    × (word_end_from now.line.now now.col now.j (now.n - now.j) ≡ word_end now.line.now now.col);
+  loop-j-measure = λ now. now.n - now.j;
+}

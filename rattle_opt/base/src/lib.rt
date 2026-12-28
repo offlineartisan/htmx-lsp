@@ -1,0 +1,58 @@
+#![targets("x86_64-linux")]
+#![total]
+
+//! Baseline Rattle models for `ThePrimeagen/htmx-lsp`:
+//! - `is_ident_byte`: ASCII identifier predicate matching `text_store::find_word_at_pos`.
+//! - `word_bounds_base`: forward two-pass word-bounds scan.
+
+ghost { from native.List use get_or };
+
+#[total]
+pub fn is_ident_byte(b: u8) -> bool
+    ensures { result ≡ specs.is_ident b }
+{
+    (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 95 || b == 45
+}
+
+/// Reference two-pass forward scan matching `text_store::find_word_at_pos`.
+#[total]
+pub fn word_bounds_base(line: &[u8], col: usize) -> (usize, usize)
+    requires { col ≤ length line.now }
+    ensures {
+        (result.0 ≡ specs.word_start line.now col)
+        × (result.1 ≡ specs.word_end line.now col)
+        × (result.0 ≤ col)
+        × (col ≤ result.1)
+        × (result.1 ≤ length line.now)
+    }
+{
+    let n = line.len();
+    let mut start: usize = 0;
+    let mut i: usize = 0;
+    while i < col {
+        if !is_ident_byte(line[i]) {
+            start = i + 1;
+        }
+        i += 1;
+    }
+
+    let mut j: usize = col;
+    while j < n {
+        if !is_ident_byte(line[j]) {
+            return (start, j);
+        }
+        j += 1;
+    }
+
+    (start, col)
+}
+
+#[test]
+fn test_htmx_base()
+    panics_only_if { ⊤ }
+{
+    let s: [u8; 16] = [60, 100, 105, 118, 32, 104, 120, 45, 115, 119, 97, 112, 61, 34, 34, 62];
+    let (a, b) = word_bounds_base(&s, 8);
+    assert_eq!(a, 5);
+    assert_eq!(b, 12);
+}

@@ -1,0 +1,58 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements
+from Rattle.htmx_opt.crate.needs use word_bounds_opt-loop-j-preserved-goal
+from Rattle.htmx_base.specs use
+    is_ident, prefix_eq, suffix_eq, word_end, word_end_from, word_end_from_bounds,
+    word_end_from_hit, word_end_from_step, word_start, word_start_le
+from RattleGenerated.Prelude use Bool, List, eqb, false, length, true, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌
+from native.Bool use eqb-eq-true_iff
+from native.List use get_or
+from std.Path use refl
+
+pub suffix_eq_step : (a b : List ℕ) (oa ob olen : ℕ) → 1 ≤ oa → 1 ≤ ob → oa ≤ olen → get_or a (oa - 1) 0 ≡ get_or b (ob - 1) 0 → suffix_eq a b oa ob (olen - oa) ≡ true → suffix_eq a b (oa - 1) (ob - 1) (olen - (oa - 1)) ≡ true
+suffix_eq_step a b oa ob olen hoa hob hle heq hsuf =
+    go (olen - (oa - 1)) refl
+  where
+    go : (d : ℕ) → olen - (oa - 1) ≡ d → suffix_eq a b (oa - 1) (ob - 1) d ≡ true
+    go zero hdiff = absurd omega
+    go (suc k) hdiff =
+        let hk : olen - oa ≡ k = omega in
+        let h1 : suc (oa - 1) ≡ oa = omega in
+        let h2 : suc (ob - 1) ≡ ob = omega in
+        let heqb : eqb (get_or a (oa - 1) 0) (get_or b (ob - 1) 0) ≡ true =
+            (eqb-eq-true_iff (get_or a (oa - 1) 0) (get_or b (ob - 1) 0)).1 heq in
+        let hsuf' : suffix_eq a b oa ob k ≡ true = rw hk at hsuf in
+        rw heqb (rw h1 (rw h2 hsuf'))
+
+pub word_start_step_ident : (buf : List ℕ) (s : ℕ) → 1 ≤ s → is_ident (get_or buf (s - 1) 0) ≡ true → word_start buf (s - 1) ≡ word_start buf s
+word_start_step_ident buf zero h _ = absurd omega
+word_start_step_ident buf (suc s') _ hid =
+    let hsub : suc s' - 1 ≡ s' = omega in
+    let hid' : is_ident (get_or buf s' 0) ≡ true = rw hsub at hid in
+    rw hsub (rw hid' refl)
+
+pub word_start_stop_non_ident : (buf : List ℕ) (s : ℕ) → 1 ≤ s → is_ident (get_or buf (s - 1) 0) ≡ false → s ≡ word_start buf s
+word_start_stop_non_ident buf zero h _ = absurd omega
+word_start_stop_non_ident buf (suc s') _ hid =
+    let hsub : suc s' - 1 ≡ s' = omega in
+    let hid' : is_ident (get_or buf s' 0) ≡ false = rw hsub at hid in
+    rw hid' refl
+
+pub ruleset default_tactic = (
+    with_elements,
+    auto,
+    suffix_eq_step,
+    word_start_le,
+    word_end_from_bounds,
+    word_end_from_step,
+    word_end_from_hit,
+    word_start_step_ident,
+    word_start_stop_non_ident
+)
+
+pub word_bounds_opt-loop-j-preserved {𝓁} : word_bounds_opt-loop-j-preserved-goal {𝓁}
+word_bounds_opt-loop-j-preserved known =
+    grind (with_elements, word_end_from_step known.args.line.now known.args.col known.loop-j.j known.len-n.result)
